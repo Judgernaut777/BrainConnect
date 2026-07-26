@@ -568,45 +568,59 @@ def main():
     else:
         print("    (real ranking skipped — set WIKI_TEST_SEMANTIC=1 with [semantic] installed)")
 
-    # Mixed-model embeddings: stub the encoder (no [semantic] extra needed) and
-    # verify semantic_search only ranks vectors from the CURRENT model, ignoring
-    # rows from a different model or with a mismatched dim.
-    import numpy as _npt
-    mmtmp = Path(tempfile.mkdtemp(prefix="wikibrain-mixedmodel-"))
-    mmroot = make_repo(mmtmp)
-    write(mmroot / "mm.md", "src")
-    with Repo.open(start=mmroot) as r:
-        mmsid, _ = ingest.add(r, str(mmroot / "mm.md"), origin="clip", title="mm")
-        for txt in ("old-model claim", "current-model claim", "mismatched-dim claim"):
-            r.ex("INSERT INTO claims(text, source_id, confidence, origin, status, "
-                 "created_at) VALUES (?, ?, 0.9, 'clip', 'promoted', '2026-01-01T00:00:00Z')",
-                 (txt, mmsid))
-        r.conn.commit()
-        cids = {row["text"]: row["id"] for row in r.q("SELECT id, text FROM claims")}
-        cur_name = embedmod._model_name(r)
-        v3 = _npt.asarray([1.0, 0.0, 0.0], dtype=_npt.float32).tobytes()
-        v2 = _npt.asarray([1.0, 0.0], dtype=_npt.float32).tobytes()
-        r.ex("INSERT INTO embeddings(claim_id, model, dim, vec, created_at) VALUES (?,?,?,?,?)",
-             (cids["old-model claim"], "some-other-model", 3, v3, "2026-01-01T00:00:00Z"))
-        r.ex("INSERT INTO embeddings(claim_id, model, dim, vec, created_at) VALUES (?,?,?,?,?)",
-             (cids["current-model claim"], cur_name, 3, v3, "2026-01-01T00:00:00Z"))
-        r.ex("INSERT INTO embeddings(claim_id, model, dim, vec, created_at) VALUES (?,?,?,?,?)",
-             (cids["mismatched-dim claim"], cur_name, 2, v2, "2026-01-01T00:00:00Z"))
-        r.conn.commit()
-        _orig_model = embedmod._model
-        embedmod._model = lambda name: _types.SimpleNamespace(
-            encode=lambda texts, normalize_embeddings=True: [[1.0, 0.0, 0.0]])
-        try:
-            mm_hits = embedmod.semantic_search(r, "q", k=10)
-        finally:
-            embedmod._model = _orig_model
-    mm_ids = {h["id"] for h in mm_hits}
-    check("semantic_search excludes vectors from a different model",
-          cids["old-model claim"] not in mm_ids)
-    check("semantic_search excludes dim-mismatched vectors",
-          cids["mismatched-dim claim"] not in mm_ids)
-    check("semantic_search ranks only the current-model claim",
-          mm_ids == {cids["current-model claim"]})
+    # Mixed-model embeddings: stub the encoder (so no sentence-transformers model
+    # is downloaded) and verify semantic_search only ranks vectors from the
+    # CURRENT model, ignoring rows from a different model or a mismatched dim.
+    #
+    # semantic_search ranks with numpy, which ships with the [semantic] extra, so
+    # this block only runs when numpy is importable. The default offline gate
+    # installs the core with no extras and skips here -- exactly like the opt-in
+    # real-ranking block above. vec BLOBs are packed little-endian float32 (see
+    # schema.py), built with stdlib struct.
+    try:
+        import numpy as _np_probe  # noqa: F401
+        _have_numpy = True
+    except ImportError:
+        _have_numpy = False
+    if _have_numpy:
+        import struct as _struct
+        mmtmp = Path(tempfile.mkdtemp(prefix="wikibrain-mixedmodel-"))
+        mmroot = make_repo(mmtmp)
+        write(mmroot / "mm.md", "src")
+        with Repo.open(start=mmroot) as r:
+            mmsid, _ = ingest.add(r, str(mmroot / "mm.md"), origin="clip", title="mm")
+            for txt in ("old-model claim", "current-model claim", "mismatched-dim claim"):
+                r.ex("INSERT INTO claims(text, source_id, confidence, origin, status, "
+                     "created_at) VALUES (?, ?, 0.9, 'clip', 'promoted', '2026-01-01T00:00:00Z')",
+                     (txt, mmsid))
+            r.conn.commit()
+            cids = {row["text"]: row["id"] for row in r.q("SELECT id, text FROM claims")}
+            cur_name = embedmod._model_name(r)
+            v3 = _struct.pack("<3f", 1.0, 0.0, 0.0)
+            v2 = _struct.pack("<2f", 1.0, 0.0)
+            r.ex("INSERT INTO embeddings(claim_id, model, dim, vec, created_at) VALUES (?,?,?,?,?)",
+                 (cids["old-model claim"], "some-other-model", 3, v3, "2026-01-01T00:00:00Z"))
+            r.ex("INSERT INTO embeddings(claim_id, model, dim, vec, created_at) VALUES (?,?,?,?,?)",
+                 (cids["current-model claim"], cur_name, 3, v3, "2026-01-01T00:00:00Z"))
+            r.ex("INSERT INTO embeddings(claim_id, model, dim, vec, created_at) VALUES (?,?,?,?,?)",
+                 (cids["mismatched-dim claim"], cur_name, 2, v2, "2026-01-01T00:00:00Z"))
+            r.conn.commit()
+            _orig_model = embedmod._model
+            embedmod._model = lambda name: _types.SimpleNamespace(
+                encode=lambda texts, normalize_embeddings=True: [[1.0, 0.0, 0.0]])
+            try:
+                mm_hits = embedmod.semantic_search(r, "q", k=10)
+            finally:
+                embedmod._model = _orig_model
+        mm_ids = {h["id"] for h in mm_hits}
+        check("semantic_search excludes vectors from a different model",
+              cids["old-model claim"] not in mm_ids)
+        check("semantic_search excludes dim-mismatched vectors",
+              cids["mismatched-dim claim"] not in mm_ids)
+        check("semantic_search ranks only the current-model claim",
+              mm_ids == {cids["current-model claim"]})
+    else:
+        print("    (mixed-model ranking skipped — needs numpy from the [semantic] extra)")
 
     # ---------------- Dump scaling (#7) ----------------
     print("[dump] embeddings row DATA excluded from db/dump.sql")
@@ -620,7 +634,8 @@ def main():
              (dsid,))
         r.conn.commit()
         dcid = r.one("SELECT id FROM claims WHERE text='dumped claim'")["id"]
-        vec = _npt.asarray([1.0, 0.0, 0.0], dtype=_npt.float32).tobytes()
+        import struct as _struct
+        vec = _struct.pack("<3f", 1.0, 0.0, 0.0)  # packed little-endian float32 (see schema.py)
         r.ex("INSERT INTO embeddings(claim_id, model, dim, vec, created_at) VALUES (?,?,?,?,?)",
              (dcid, "m", 3, vec, "2026-01-01T00:00:00Z"))
         r.finalize("embed", "test embed for dump")
