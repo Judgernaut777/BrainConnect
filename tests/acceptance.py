@@ -2542,7 +2542,10 @@ def main():
     _repo_root = Path(__file__).resolve().parents[1]
     bc_sh = _repo_root / "brainconnect.sh"
     check("POSIX brainconnect.sh wrapper exists at the repo root", bc_sh.is_file())
-    check("brainconnect.sh is executable", bc_sh.stat().st_mode & 0o111 != 0)
+    if os.name != "nt":
+        check("brainconnect.sh is executable", bc_sh.stat().st_mode & 0o111 != 0)
+    else:
+        print("    (skip: executable bit is a POSIX concept; Windows has no st_mode 0o111)")
     check("no bare 'wiki' file at the repo root "
           "(it would collide with the generated wiki/ vault dir)",
           not (_repo_root / "wiki").exists())
@@ -2554,7 +2557,10 @@ def main():
 
     mech_sh = _repo_root / "scripts" / "mechanical-maintain.sh"
     check("POSIX mechanical-maintain.sh exists beside the .ps1", mech_sh.is_file())
-    check("mechanical-maintain.sh is executable", mech_sh.stat().st_mode & 0o111 != 0)
+    if os.name != "nt":
+        check("mechanical-maintain.sh is executable", mech_sh.stat().st_mode & 0o111 != 0)
+    else:
+        print("    (skip: executable bit is a POSIX concept; Windows has no st_mode 0o111)")
 
     readme_text = (_repo_root / "README.md").read_text(encoding="utf-8")
     check("README documents a POSIX venv setup block",
@@ -3237,9 +3243,14 @@ def main():
     freshdir = Path(tempfile.mkdtemp(prefix="wikibrain-freshinit-"))
     fake_home = Path(tempfile.mkdtemp(prefix="wikibrain-freshinit-home-"))
     prev_cwd = os.getcwd()
-    prev_home = os.environ.get("HOME")
+    # os.path.expanduser("~") reads HOME on POSIX but USERPROFILE (not HOME) on
+    # Windows, so override both to keep this isolation cross-platform -- otherwise
+    # a Windows run would expand ~ to the real profile and miss the fake HOME.
+    _home_vars = ("HOME", "USERPROFILE")
+    _prev_home = {_k: os.environ.get(_k) for _k in _home_vars}
     os.chdir(freshdir)
-    os.environ["HOME"] = str(fake_home)
+    for _k in _home_vars:
+        os.environ[_k] = str(fake_home)
     try:
         init_ok = True
         try:
@@ -3293,10 +3304,11 @@ def main():
               == _cfg_before + "# user edit\n")
     finally:
         os.chdir(prev_cwd)
-        if prev_home is None:
-            os.environ.pop("HOME", None)
-        else:
-            os.environ["HOME"] = prev_home
+        for _k, _v in _prev_home.items():
+            if _v is None:
+                os.environ.pop(_k, None)
+            else:
+                os.environ[_k] = _v
 
     # (3) `brainconnect-librarian status` surfaces reachability (+ why not) from
     # client.reachable(), stubbed offline — never a live network call.
@@ -7750,8 +7762,11 @@ def _okf_import_checks():
             (d / "claims").mkdir(parents=True)
             if marker is not None:
                 (d / ".okf-bundle").write_text(marker, encoding="utf-8")
+            # newline="\n" so the fixture is LF on every platform; without it
+            # Windows write_text emits CRLF, and the trailing \r survives into
+            # the parsed body, breaking exact-match body assertions.
             (d / "claims" / f"{ext_id}.md").write_text(
-                _doc_fm(ext_id, body, fm_lines), encoding="utf-8")
+                _doc_fm(ext_id, body, fm_lines), encoding="utf-8", newline="\n")
             return d
 
         sroot = make_repo(Path(tempfile.mkdtemp(prefix="wikibrain-okfimp-meta-")))
