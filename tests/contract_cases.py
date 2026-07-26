@@ -81,8 +81,11 @@ class _Ledger:
         for d in ("inbox", "raw", "db", "wiki"):
             (self.root / d).mkdir()
         self.db = Path(self._tmp) / "ledger.db"
+        # as_posix() so a Windows path's backslashes don't become TOML string
+        # escapes (e.g. \Users -> invalid \U escape). Matches every other
+        # config.toml writer in the suite.
         (self.root / "config.toml").write_text(
-            f'[paths]\ndb = "{self.db}"\n', encoding="utf-8")
+            f'[paths]\ndb = "{self.db.as_posix()}"\n', encoding="utf-8")
         self._prior = os.environ.get("BRAINCONNECT_DB")
         os.environ["BRAINCONNECT_DB"] = str(self.db)
         init_db(self.db)
