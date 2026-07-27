@@ -4,7 +4,7 @@
 # what it imports) — `pip install brainconnect-ai` then `brainconnect ...`.
 [project]
 name = "brainconnect-ai"
-version = "0.1.0"
+version = "0.1.2rc1"
 description = "BrainConnect: trusted memory ledger with a human promotion gate (pure-code CLI + HTTP service, no model calls)"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
