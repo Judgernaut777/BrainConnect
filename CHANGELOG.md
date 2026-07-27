@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [brainconnect 0.1.2rc1] — 2026-07-27
+
+### Fixed
+- Package version aligned with the repository tag line: `pyproject.toml` and
+  `brainconnect.__version__` bumped `0.1.0` → `0.1.2rc1` (PEP 440 form of the
+  `v0.1.2-rc1` git tag). The Connect ecosystem manifest had recorded this
+  tag/package mismatch as a known issue; it is now closed. No code changes —
+  the 0.1.1-rc1 (OKF export/import) and 0.1.2-rc1 (orchestration-layer) work
+  shipped under tags without a package bump, and this entry closes that gap.
+
 ## [brainconnect 0.1.0] — 2026-07-12
 
 The first release under the product's real name. The version restarts at 0.1.0
