@@ -51,6 +51,7 @@ contradicts one you already trust.
 | **[docs/SAFETY.md](docs/SAFETY.md)** | Memory safety: the surfaces BrainConnect scans, the modular engines, and why **trusted is not the same as safe to expose** |
 | **[docs/CONTRACT.md](docs/CONTRACT.md)** | The response shapes a consumer may rely on, pinned by fixtures: the additive `safety` / `quarantined` fields, and the five refusal codes |
 | **[docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)** | The optional services around it — AgentConnect (integrated), ComputeConnect and ToolConnect (notes only) — and the rule that no service may write trusted memory |
+| **[docs/KNOWLEDGE_PLANE.md](docs/KNOWLEDGE_PLANE.md)** | The Knowledge plane's ecosystem responsibilities, consolidated: ownership, interop, trust promotion, review-item integration, no-silent-merge, data minimization |
 | **[docs/ORGANIZATION_AWARE_SETUP.md](docs/ORGANIZATION_AWARE_SETUP.md)** | The Knowledge plane's part in Connect's organization-aware onboarding: memory boundaries as scopes, ownership, and safe-merge rules (design direction) |
 | **BUILD_SPEC.md** | The origin design |
 | **SCHEMA.md** | Living conventions: vocabularies and state machines |
@@ -748,4 +749,4 @@ BrainConnect builds on ideas from others:
   database** as the source of truth, so the wiki becomes a generated projection.
 
 The architecture here — raw sources → SQLite (the truth) → a generated Obsidian
-brainconnect — is a direct take on that database-backed-wiki idea.
+wiki — is a direct take on that database-backed-wiki idea.
