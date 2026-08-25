@@ -24,7 +24,7 @@ Security posture (the validator must survive a HOSTILE bundle):
     running total is bounded so an oversized bundle fails closed.
   * **Never execute or import bundle content.** No `eval`, no `import`, no YAML
     loader that can construct objects — frontmatter is parsed by a tiny, bounded,
-    stdlib subset parser that only ever produces `dict`/`list`/`str`/`int`/…​.
+    stdlib subset parser that only ever produces `dict`/`list`/`str`/`int`/….
   * **Resolve every path against the real root and reject anything outside it.**
     Relative links and traversal (`../`, absolute paths) are classified purely
     lexically, so a malicious link can never make the validator touch the host.
