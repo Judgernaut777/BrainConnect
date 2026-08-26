@@ -96,6 +96,25 @@ Memory content stays local and in the customer's custody:
 See the ecosystem data matrix:
 [Connect DATA_AND_COMPLIANCE_BOUNDARIES.md](https://github.com/Judgernaut777/Connect/blob/main/DATA_AND_COMPLIANCE_BOUNDARIES.md).
 
+## Not the Knowledge plane: the control model
+
+The fine-tuned orchestration controller (`qwen3-4b-control-v12`) historically carried the
+name **`brainconnect-control-model`**. It is **not** part of BrainConnect and never runs
+inside it. It is a **Work-plane** artifact, renamed `connect-control-model` and owned by
+AgentConnect — see
+[AgentConnect ADR 0010](https://github.com/Judgernaut777/AgentConnect/blob/main/docs/adr/0010-control-model-plane-ownership.md).
+
+The reason is this repository's own boundary, not a new rule. Six of the model's seven
+decision modes — ROUTE, ASSIGN, REVIEW_PLAN, MONITOR, RECOVER, CLASSIFY — are capabilities
+[ADR 0008](adr/0008-orchestration-boundary.md) delegates to AgentConnect, under a binding
+prohibition against duplicating AgentConnect's router, delegation, governor, or
+observability model. A BrainConnect-resident model whose dominant output is a routing
+decision sits across that line; the name was the last thing still saying otherwise.
+
+Nothing here changes: the `brainconnect` command still makes **zero model calls**, and
+`brainconnect-librarian` remains the only part of this product that uses a model, still
+only to *draft* candidates for human promotion.
+
 ## See also
 
 - [LEDGER_SPEC.md](LEDGER_SPEC.md) — the trust rule every consumer must obey.
